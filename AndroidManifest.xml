@@ -1,0 +1,22 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.local.weeklytimer" android:versionName="1.1" android:versionCode="2">
+ <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+ <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+ <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+ <application android:theme="@android:style/Theme.Material.Light.NoActionBar" android:allowBackup="false" android:label="随机定时器" android:icon="@drawable/clock">
+  <activity android:name=".Home" android:exported="true" android:screenOrientation="portrait">
+   <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+  </activity>
+  <activity android:name=".Wake" android:exported="false" android:excludeFromRecents="true"
+   android:taskAffinity="cn.local.weeklytimer.wake" android:screenOrientation="portrait"
+   android:showWhenLocked="true" android:turnScreenOn="true"/>
+  <receiver android:name=".Timer" android:exported="false">
+   <intent-filter>
+    <action android:name="android.intent.action.BOOT_COMPLETED"/>
+    <action android:name="android.intent.action.TIME_SET"/>
+    <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+    <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+   </intent-filter>
+  </receiver>
+ </application>
+</manifest>
