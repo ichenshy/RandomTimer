@@ -54,7 +54,7 @@ public class Home extends Activity {
         ScrollView scroll=new ScrollView(this);scroll.setBackgroundColor(BG);
         LinearLayout root=group(null,false);scroll.addView(root);
         root.setPadding(dp(18),dp(22),dp(18),dp(24));
-        text(root,"随机定时器",29,INK).setTypeface(null,1);
+        text(root,"随机定时器 · Rust",29,INK).setTypeface(null,1);
         text(root,"每个选中日执行一次，按手机本地时间安排。",14,GRAY);
         cards=group(root,false);
         Button add=button(root,"＋  新建定时任务",v->choose(null));
@@ -98,7 +98,7 @@ public class Home extends Activity {
             Switch sw=new Switch(this);head.addView(sw);sw.setChecked(p.getBoolean(id+"on",false));
             sw.setContentDescription("启用任务");
             sw.setOnCheckedChangeListener((v,on)->{
-                p.edit().putBoolean(id+"on",on).apply();Timer.schedule(this,id,false);render();
+                Timer.dispatch(this,id,on?Plan.ENABLE:Plan.PAUSE,0);render();
             });
             text(box,String.format(Locale.CHINA,"%02d 时   %02d–%02d 分   %02d–%02d 秒",a[0],a[1],a[2],a[3],a[4]),17,INK);
             text(box,days(a[5]),14,GRAY);
@@ -109,11 +109,7 @@ public class Home extends Activity {
             flex(button(row,"30 秒测试",v->{Timer.test(this,pkg);tip("请现在按电源键熄屏，30 秒后测试亮屏。新测试会替换上一次测试。");}));
             button(row,"删除",v->new AlertDialog.Builder(this).setMessage("删除这条任务？").setNegativeButton("取消",null)
               .setPositiveButton("删除",(dialog,n)->{
-                Set<String> set=ids();set.remove(id);
-                SharedPreferences.Editor e=p.edit().putStringSet("ids",set);
-                for(String key:p.getAll().keySet())if(key.startsWith(id))e.remove(key);
-                e.apply();Timer.schedule(this,id,false);
-                getSystemService(NotificationManager.class).cancel(id,1);render();
+                Timer.dispatch(this,id,Plan.DELETE,0);render();
               }).show());
         }
     }
@@ -169,9 +165,10 @@ public class Home extends Activity {
                 try{a[i]=Integer.parseInt(fields[i].getText().toString());}catch(NumberFormatException ex){a[i]=-1;}
                 if(a[i]<0||a[i]>(i==0?23:59)){fields[i].setError(i==0?"请输入 0–23":"请输入 0–59");return;}
             }
-            if(a[1]>a[2]||a[3]>a[4]){tip("起始值不能大于结束值");return;}
+
             a[5]=0;for(int i=0;i<7;i++)if(day[i].isChecked())a[5]|=1<<i;
-            if(a[5]==0){tip("至少选择一天");return;}
+            String error=Plan.validate(a);
+            if(error!=null){tip(error);return;}
             Set<String> set=ids();set.add(id);
             SharedPreferences.Editor e=p.edit().putStringSet("ids",set).putString(id+"pkg",pkg).putBoolean(id+"on",p.getBoolean(id+"on",true));
             for(int i=0;i<6;i++)e.putInt(id+"v"+i,a[i]);

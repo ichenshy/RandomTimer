@@ -1,12 +1,12 @@
 <div align="center">
 
-# ⏱️ RandomTimer · 随机定时器
+# ⏱️ RandomTimer · 随机定时器 Rust
 
 **选好星期和时间范围，让 Android 在选定的日子随机挑一个时间打开应用。**
 
-原生 Java　·　离线运行　·　无需 Root 或无障碍服务
+Rust 核心 + Android 原生界面　·　离线运行　·　无需 Root 或无障碍服务
 
-**[⬇ 下载 v1.1 APK](https://github.com/ichenshy/RandomTimer/releases/download/v1.1/RandomTimer-1.1.apk)**　 ·　 [版本说明](https://github.com/ichenshy/RandomTimer/releases/tag/v1.1)　 ·　 [反馈问题](https://github.com/ichenshy/RandomTimer/issues)
+**[构建 Rust 测试版](#本地构建)**　 ·　 [Java 稳定版](https://github.com/ichenshy/RandomTimer/tree/main)　 ·　 [反馈问题](https://github.com/ichenshy/RandomTimer/issues)
 
 [快速上手](#快速上手)　·　[时间设置](#时间设置)　·　[权限设置](#权限设置)　·　[常见问题](#常见问题)　·　[本地构建](#本地构建)
 
@@ -17,9 +17,9 @@
 比如，你希望每周一到周五早上 **08:30:00 至 08:45:59 之间**打开日历。只需建一条任务，定时器就会为每个执行日选一个时间。周一可能是 `08:32:17`，周二可能是 `08:41:53`，周末跳过。打开首页就能看到下一次的具体时间。
 
 > [!NOTE]
-> **实测环境**　小米 8 SE · MIUI 12.5.1 · Android 10 · 仅上滑解锁。
-
-> v1.1 最低要求 Android 10（API 29），使用测试签名。其他机型和系统版本的后台启动、亮屏行为可能不同，建议先做一次锁屏测试。
+> 本分支面向 Android 10（API 29）及以上的 ARM64 设备。Java 版已经在小米 8 SE（MIUI 12.5.1，仅上滑解锁）实测，Rust 版尚待真机验证。
+>
+> Rust 测试版使用独立包名 `cn.local.weeklytimer.rust`，可以与原版共存。任务和权限各自独立。测试时请避免两个版本在同一时间打开同一应用。
 
 ## 功能一览
 
@@ -36,7 +36,7 @@
 
 ## 快速上手
 
-1. **安装并打开**　下载上方 APK，按系统提示安装。若系统询问是否允许从当前来源安装，请先确认文件来自本仓库的 [Releases](https://github.com/ichenshy/RandomTimer/releases)。
+1. **安装并打开**　按照[本地构建](#本地构建)生成并安装 `RandomTimer-rust.apk`，打开「随机定时器 Rust」。
 2. **设置权限**　在首页点「打开应用设置」，按下方[权限表](#权限设置)检查通知、自启动、后台弹出界面和锁屏显示。
 3. **选择应用**　回到首页，点「＋ 新建定时任务」，从列表中选择要打开的应用，例如日历。
 4. **设置时间**　小时填 `8`，随机分钟填 `30` 至 `45`，随机秒数填 `0` 至 `59`，每周执行日选择「周一至五」。
@@ -75,7 +75,7 @@
 
 ## 权限设置
 
-以下以 **MIUI 12.5.1** 为例。请修改 **随机定时器** 的设置。入口在应用首页「打开应用设置」，也可以长按桌面图标进入「应用信息」。不同系统的菜单名称可能略有差异。
+以下以 **MIUI 12.5.1** 为例。请修改 **随机定时器 Rust** 的设置。入口在应用首页「打开应用设置」，也可以长按桌面图标进入「应用信息」。不同系统的菜单名称可能略有差异。
 
 | 设置项 | 建议操作 | 用途 |
 | --- | --- | --- |
@@ -84,7 +84,7 @@
 | 权限管理 → 后台弹出界面 | 允许 | 让定时器在后台时可以请求打开应用。 |
 | 权限管理 → 锁屏显示 | 允许 | 让定时提醒界面在锁屏时显示并尝试点亮屏幕。 |
 | 省电策略 | 长时间待机后经常漏触发时，尝试设为「无限制」 | 减少 MIUI 对后台运行的限制，可能增加耗电。 |
-| 显示在其他应用上层（悬浮窗） | **可选**。前面设置完成后仍只收到通知，再点首页「查看悬浮窗权限」测试 | 此权限允许应用覆盖其他应用。v1.1 不绘制悬浮窗，正常启动时无需额外开启。 |
+| 显示在其他应用上层（悬浮窗） | **可选**。前面设置完成后仍只收到通知，再点首页「查看悬浮窗权限」测试 | 此权限允许应用覆盖其他应用。本应用不绘制悬浮窗，正常启动时无需额外开启。 |
 
 > [!IMPORTANT]
 > 亮屏和解除锁屏是两个步骤。定时器使用 Android 的[系统解锁接口](https://developer.android.com/reference/android/app/KeyguardManager)，无法绕过 PIN、密码或图案验证。请保留适合自己的安全设置。
@@ -122,24 +122,23 @@
 
 ## 本地构建
 
-在 macOS 或 Linux 上准备 JDK 21、Android SDK Platform 29 和 Build Tools 34.0.0。设置好 `ANDROID_HOME` 后，在项目根目录执行以下命令。
+在 macOS 或 Linux 上准备 Rust、JDK 21、Android SDK Platform 29、Build Tools 34.0.0 和 Android NDK r27d。将 `ANDROID_HOME` 和 `ANDROID_NDK_HOME` 分别指向 SDK 和 NDK 的安装目录。
 
 ```bash
+rustup target add aarch64-linux-android
 ./build.sh
 ```
 
-生成的 APK 位于 `build/RandomTimer.apk`。也可以使用 `BUILD_TOOLS` 指定构建工具目录，使用 `ANDROID_JAR` 指定平台的 `android.jar` 文件。
+输出为 `build/RandomTimer-rust.apk`。首次构建会在 `build/debug.jks` 生成本地测试密钥，请保留它以便覆盖安装。该测试密钥不适合正式发行。
 
-首次构建会生成本地测试密钥 `build/debug.jks`。请勿将其用于正式发行。自行构建的 APK 若与已安装版本签名不同，无法直接覆盖安装。**卸载会清除本地任务**，请先记录需要保留的设置。
+### 实现分工
 
-### 运行排程测试
+- [Rust 核心](src/lib.rs) 负责规则校验、枚举有效时刻、选择执行日、任务状态转换、过期闹钟过滤及唤醒去重。
+- [JNI 接口](src/bridge.rs) 与 [Plan.java](src/Plan.java) 传递任务快照，使用手机的时区数据和随机数源。普通小时只传入起始时间，遇到夏令时跳变时逐秒解析。
+- [Home](src/Home.java)、[Timer](src/Timer.java) 和 [Wake](src/Wake.java) 负责安卓界面、偏好存储、闹钟、通知与系统解锁请求。
 
-仅需 JDK，无需连接手机。
+### 测试
 
-```bash
-mkdir -p build/tests
-javac -d build/tests src/Plan.java test/PlanTest.java
-java -cp build/tests cn.local.weeklytimer.PlanTest
-```
+本机安装 Rust 和 JDK 后运行 `./test.sh`，无需手机或 Android SDK。脚本先运行 Rust 单元测试，再用 JVM 加载本机原生库并启用 JNI 检查，验证星期组合、时间边界、跨周、夏令时、重复事件和唤醒决策。
 
-测试通过时会输出 `Plan tests passed`。排程测试覆盖时间范围、星期组合和跨周等情况，锁屏唤醒和后台启动需要在目标手机上验证。
+安装到手机后，分别测试亮屏、上滑锁屏和重启后的排程恢复。系统权限与 MIUI 后台策略需要真机确认。

@@ -19,10 +19,8 @@ public class Wake extends Activity {
         id=intent.getStringExtra("id");
         pkg=intent.getStringExtra("pkg");
         long issued=intent.getLongExtra("issued",-1);
-        long age=SystemClock.elapsedRealtime()-issued;
-        if(id==null || pkg==null || issued<0 || age<0 || age>60000 ||
-                (state==null && Long.valueOf(issued).equals(seen.get(id))) ||
-                !pkg.equals(Timer.prefs(this).getString(id+"pkg",null))){
+        if(id==null || pkg==null || !Plan.acceptWake(issued,SystemClock.elapsedRealtime(),
+                seen.getOrDefault(id,-1L),state!=null,pkg.equals(Timer.prefs(this).getString(id+"pkg",null)))){
             finish();return;
         }
         seen.put(id,issued);
@@ -47,7 +45,7 @@ public class Wake extends Activity {
         cancel.setOnClickListener(v->stopWake());
         panel.addView(cancel);
         setContentView(panel);
-        handler.postDelayed(this::stopWake,45000);
+        handler.postDelayed(this::stopWake,Plan.wakeTimeout());
     }
     @Override public void onWindowFocusChanged(boolean focused){
         super.onWindowFocusChanged(focused);

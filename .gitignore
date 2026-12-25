@@ -10,3 +10,6 @@ build/
 *.keystore
 *.pem
 .env
+
+/target/
+.openidea/

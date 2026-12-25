@@ -17,25 +17,43 @@ public class Timer extends BroadcastReceiver {
         return PendingIntent.getBroadcast(c,0,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
     static void schedule(Context c,String id,boolean reset){
-        SharedPreferences p=prefs(c);
-        AlarmManager am=c.getSystemService(AlarmManager.class);
-        if(!p.getBoolean(id+"on",false)){
-            am.cancel(alarm(c,id,0));
-            p.edit().remove(id+"next").apply();
-            return;
-        }
-        long now=System.currentTimeMillis(),t=p.getLong(id+"next",0);
-        if(reset || t<=now){
-            t=Plan.next(values(p,id),now,p.getString(id+"last",""),ZoneId.systemDefault(),new Random());
-            p.edit().putLong(id+"next",t).apply();
-        }
-        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,t,alarm(c,id,t));
+        dispatch(c,id,reset?Plan.EDIT:Plan.RESTORE,0);
     }
     static void test(Context c,String pkg){
-        long t=System.currentTimeMillis()+30000;
-        prefs(c).edit().putString("testpkg",pkg).putLong("testnext",t).apply();
-        c.getSystemService(AlarmManager.class).setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,t,alarm(c,"test",t));
+        prefs(c).edit().putString("testpkg",pkg).apply();
+        dispatch(c,"test",Plan.TEST,0);
+    }
+    static void dispatch(Context c,String id,int event,long at){
+        SharedPreferences p=prefs(c);
+        Plan plan=new Plan(values(p,id),System.currentTimeMillis(),ZoneId.systemDefault(),new Random());
+        plan.due=p.getLong(id+"next",0);
+        plan.enabled=p.getBoolean(id+"on",false);
+        String last=p.getString(id+"last","");
+        if(!last.isEmpty())plan.last=LocalDate.parse(last).toEpochDay();
+        int effect=plan.apply(event,at,c.getSystemService(PowerManager.class).isInteractive(),
+            c.getSystemService(KeyguardManager.class).isKeyguardLocked());
+        if(effect==Plan.IGNORE)return;
+
+        AlarmManager am=c.getSystemService(AlarmManager.class);
+        SharedPreferences.Editor edit=p.edit();
+        if(effect==Plan.REMOVE){
+            java.util.Set<String> ids=new java.util.TreeSet<>(p.getStringSet("ids",java.util.Collections.emptySet()));
+            ids.remove(id);
+            edit.putStringSet("ids",ids);
+            for(String key:p.getAll().keySet())if(key.startsWith(id))edit.remove(key);
+            edit.apply();
+            am.cancel(alarm(c,id,0));
+            c.getSystemService(NotificationManager.class).cancel(id,1);
+            return;
+        }
+        if(!id.equals("test"))edit.putBoolean(id+"on",plan.enabled);
+        if(plan.last!=Long.MIN_VALUE)edit.putString(id+"last",LocalDate.ofEpochDay(plan.last).toString());
+        if(plan.due>0)edit.putLong(id+"next",plan.due);
+        else edit.remove(id+"next");
+        edit.apply();
+        if(plan.due>0)am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,plan.due,alarm(c,id,plan.due));
+        else am.cancel(alarm(c,id,0));
+        if(effect==Plan.OPEN || effect==Plan.WAKE)deliver(c,id,p.getString(id+"pkg",""),effect==Plan.WAKE);
     }
     @Override public void onReceive(Context c,Intent i){
         SharedPreferences p=prefs(c);
@@ -47,20 +65,12 @@ public class Timer extends BroadcastReceiver {
             return;
         }
         String id=action.substring(4);
-        long t=i.getLongExtra("at",0);
-        if(t==0 || t!=p.getLong(id+"next",0))return;
-        String pkg=p.getString(id+"pkg","");
-        if(id.equals("test"))p.edit().remove("testnext").apply();
-        else {
-            if(!p.getBoolean(id+"on",false))return;
-            p.edit().putString(id+"last",Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate().toString()).apply();
-            schedule(c,id,true);
-        }
+        dispatch(c,id,id.equals("test")?Plan.TEST_FIRE:Plan.FIRE,i.getLongExtra("at",0));
+    }
+    private static void deliver(Context c,String id,String pkg,boolean wake){
         Intent launch=c.getPackageManager().getLaunchIntentForPackage(pkg);
         NotificationManager nm=c.getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel("timer","到点提醒",NotificationManager.IMPORTANCE_DEFAULT));
-        boolean wake=!c.getSystemService(PowerManager.class).isInteractive()
-            || c.getSystemService(KeyguardManager.class).isKeyguardLocked();
         NotificationChannel channel=new NotificationChannel("wake","锁屏定时提醒",NotificationManager.IMPORTANCE_HIGH);
         channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
         nm.createNotificationChannel(channel);
